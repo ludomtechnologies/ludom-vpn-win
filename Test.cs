@@ -1,7 +1,32 @@
 ﻿using System;
 using System.IO;
+partial class Ludom {
+    sealed class PaintProbe:Tile {
+        public void Verify(bool hover) {
+            if(hover)OnMouseEnter(EventArgs.Empty);else OnMouseLeave(EventArgs.Empty);
+            using(var image=new System.Drawing.Bitmap(Width,Height))
+            using(var graphics=System.Drawing.Graphics.FromImage(image)){
+                graphics.Clear(System.Drawing.Color.Red);
+                OnPaint(new System.Windows.Forms.PaintEventArgs(graphics,ClientRectangle));
+                for(int y=0;y<Height;y++)
+                    for(int x=0;x<Width;x++)
+                        if(image.GetPixel(x,y).ToArgb()==System.Drawing.Color.Red.ToArgb())
+                            throw new Exception("Stale button background");
+            }
+        }
+    }
+    public static void VerifyPaint(){
+        using(var parent=new System.Windows.Forms.Panel{BackColor=Night})
+        using(var link=new PaintProbe{Text="Forgot password?",Width=150,Height=28}){
+            parent.Controls.Add(link);
+            link.Verify(true);link.Verify(false);
+            link.Text="Create an account";link.Width=384;link.Height=44;
+            link.Verify(true);link.Verify(false);
+        }
+    }
+}
 class Test {
-    static void Main(string[] args){
+    [STAThread] static void Main(string[] args){
         string notice=File.ReadAllText("update.txt");
         var release=new Updates(notice);
         byte[] dataFile=File.ReadAllBytes("LudomVPN.exe");
@@ -37,6 +62,8 @@ class Test {
         var ping=Ludom.PingHost("127.0.0.1").Result;
         if(ping<0)throw new Exception("Loopback ping failed");
         Console.WriteLine("Loopback ping "+ping+" ms");
+        Ludom.VerifyPaint();
+        Console.WriteLine("Button repaint tests passed");
     }
 }
 

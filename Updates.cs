@@ -8,12 +8,12 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("0.5.0.5")]
+[assembly: System.Reflection.AssemblyVersion("0.5.0.6")]
 [assembly: System.Reflection.AssemblyCompany("PotatoRui")]
 
 internal sealed class Updates {
-    internal const int Code = 5;
-    internal const string Version = "0.5.0-preview.2";
+    internal const int Code = 6;
+    internal const string Version = "0.5.0-preview.3";
     const string Modulus = "sd7uelYjBx7KnuOc06FFvgWm3UvVr8+JMs95NlxarYTRO3DbQRLII3GUEmkn3WRFpKw2pQmxDWDY2/fWLac1fYNhx8ZuDtvSqYBLz4TN4q3cQE2y1cIqGyUaq9dV4CVQjXuQ2f/gEu6Lyudd5oud8BJdHgLBtEon84UWopq4+OUSOv9AGg8MvbDertMJBAoeps3BaS6hfAeOBQGvxhP6ang8BQlc0Kre/TWciSwHaEEGUgFhfj/1z8AZ9czH8rAkf5JmAE7ogl8vJ5gnicHDgHzMnzIXgdM1WJ+wH3vkz1lCk3QwF/Ahl5LESeBNSq3xz7W0UZE8OhkeG/LxNACTj/N900CZ+DfOPwHpRk3Ss2YzBAceh75u1DOmhsYWewIGWtGiIugXV/rv7O3UgE6M8C880irtiJ9bc62Xi9chwiQivjImSSPqMVBRSDFAsCSr2yHc6Kv/3wvW0Ldf229LuZ9y6q0+n3XXWVO/ENvtuRXIG+cE9eV6T2psn5ll55bF";
     const string Repo = "ludomtechnologies/ludom-vpn-win";
     internal readonly int Build;

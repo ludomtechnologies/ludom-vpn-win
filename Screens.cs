@@ -34,8 +34,8 @@ partial class Ludom {
         TextRenderer.DrawText(g,s,font,rect,color,TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|
             TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter|(center?TextFormatFlags.HorizontalCenter:TextFormatFlags.Left));
     }
-    class Surface:Panel {
-        public Surface(){DoubleBuffered=true;BackColor=Night;}
+    class Banner:Panel {
+        public Banner(){DoubleBuffered=true;BackColor=Night;}
         protected override void OnPaintBackground(PaintEventArgs e){
             e.Graphics.Clear(Night);
             var img=Art("globe");
@@ -45,9 +45,26 @@ partial class Ludom {
                 matrix.Matrix20=.85f; matrix.Matrix21=.16f; matrix.Matrix22=.21f;
                 matrix.Matrix41=.027f; matrix.Matrix42=.031f;
                 attr.SetColorMatrix(matrix);
-                e.Graphics.DrawImage(img,new Rectangle(0,0,Width,Math.Min(Height,(int)(Width*.97))),0,0,img.Width,img.Height,GraphicsUnit.Pixel,attr);
+                e.Graphics.DrawImage(img,new Rectangle(0,0,Width,(int)(Width*.97)),0,0,img.Width,img.Height,GraphicsUnit.Pixel,attr);
+            }
+            using(var fade=new LinearGradientBrush(ClientRectangle,Color.FromArgb(50,Night),Night,90f))
+                e.Graphics.FillRectangle(fade,ClientRectangle);
+            int size=Math.Min(76,Height-16),x=(Width-size)/2,y=(Height-size)/2;
+            using(var path=Rounded(new Rectangle(x,y,size,size),16)){
+                e.Graphics.SetClip(path);
+                e.Graphics.DrawImage(Art("logo"),x,y,size,size);
+                e.Graphics.ResetClip();
             }
         }
+    }
+    static GraphicsPath Rounded(Rectangle rect,int radius){
+        int d=2*radius;
+        var path=new GraphicsPath();
+        path.AddArc(rect.Left,rect.Top,d,d,180,90);
+        path.AddArc(rect.Right-d,rect.Top,d,d,270,90);
+        path.AddArc(rect.Right-d,rect.Bottom-d,d,d,0,90);
+        path.AddArc(rect.Left,rect.Bottom-d,d,d,90,90);
+        path.CloseFigure();return path;
     }
     class Tile:Button {
         public string Symbol,Profile;
@@ -61,6 +78,8 @@ partial class Ludom {
         protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=false;Invalidate();}
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+            // Repaint every pixel, including the corners and plain text buttons.
+            g.Clear(BackColor.A==255?BackColor:Parent==null?Night:Parent.BackColor);
             if(!Filled&&!Outline&&BackColor.A==255){
                 using(var brush=new SolidBrush(hover?Color.FromArgb(40,41,47):BackColor))
                     g.FillRectangle(brush,ClientRectangle);
@@ -70,9 +89,7 @@ partial class Ludom {
                 }
             }
             if(Filled||Outline){
-                using(var p=new GraphicsPath()){
-                    p.AddArc(1,1,16,16,180,90);p.AddArc(Width-18,1,16,16,270,90);
-                    p.AddArc(Width-18,Height-18,16,16,0,90);p.AddArc(1,Height-18,16,16,90,90);p.CloseFigure();
+                using(var p=Rounded(new Rectangle(1,1,Width-3,Height-3),8)){
                     using(var brush=new LinearGradientBrush(ClientRectangle,Color.FromArgb(237,54,61),Color.FromArgb(190,28,34),0f))
                     using(var pen=new Pen(Color.FromArgb(237,54,61),1.6f)){
                         g.FillPath(Filled?(Brush)brush:Brushes.Black,p);
@@ -95,7 +112,7 @@ partial class Ludom {
             if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8),Accent,Night);
         }
     }
-    readonly Surface actions=new Surface();
+    readonly Panel actions=new Panel{BackColor=Night};
     readonly Label status=new Label {ForeColor=Soft,BackColor=Color.Transparent,TextAlign=ContentAlignment.MiddleCenter,Font=Face(13,false)};
     static readonly Color Mint=Color.FromArgb(80,224,177);
     sealed class Dial:Button{
@@ -104,6 +121,7 @@ partial class Ludom {
         public Dial(){DoubleBuffered=true;Cursor=Cursors.Hand;FlatStyle=FlatStyle.Flat;}
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.Clear(Night);
             var tint=Up?Mint:Red;
             int c=Height/2,r=(int)(c*.72);
             using(var halo=new SolidBrush(Color.FromArgb(12,tint)))
@@ -175,27 +193,38 @@ partial class Ludom {
         finally{sampling=false;}
     }
     void LoginPanel(Panel panel,int w,int h){
-        int y=Math.Max(0,(h-474)/2);
-        var logo=new PictureBox{Image=Art("logo"),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(w/2-40,y,80,80)};
-        panel.Controls.Add(logo);
-        Caption(panel,"Sign in",y+94,28,Color.White);
-        int row=y+146;
+        int left=46,width=w-left*2;
+        int banner=Math.Min(192,h-388);
+        panel.Controls.Add(new Banner{Bounds=new Rectangle(0,0,w,banner)});
+        Caption(panel,"Sign in",banner,28,Color.White);
+        int row=banner+60;
         foreach(var field in new[]{email,password}){
             string name=field==email?"Email or username":"Password";
             var title=Caption(panel,name,row,15,Color.White);
-            title.SetBounds(46,row,w-92,27);title.TextAlign=ContentAlignment.MiddleLeft;
+            title.SetBounds(left,row,width-155,28);title.TextAlign=ContentAlignment.MiddleLeft;
             field.AccessibleName=name;field.MaxLength=field==email?254:256;
             field.UseSystemPasswordChar=field==password;field.BorderStyle=BorderStyle.None;
-            field.Font=Face(17,false);field.ForeColor=Color.White;field.BackColor=Color.FromArgb(29,30,36);
-            var box=new Panel{BackColor=field.BackColor,Bounds=new Rectangle(46,row+30,w-92,45)};
-            field.SetBounds(12,10,w-116,26);box.Controls.Add(field);panel.Controls.Add(box);
+            field.Font=Face(17,false);field.ForeColor=Color.White;field.BackColor=Color.FromArgb(25,26,31);
+            var box=new Panel{BackColor=Night,Bounds=new Rectangle(left,row+34,width,48)};
+            box.Paint+=(s,e)=>{
+                var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+                using(var path=Rounded(new Rectangle(1,1,box.Width-3,box.Height-3),9))
+                using(var fill=new SolidBrush(field.BackColor))
+                using(var border=new Pen(field.Focused?Red:Color.FromArgb(62,64,73),1.5f)){
+                    g.FillPath(fill,path);g.DrawPath(border,path);
+                }
+            };
+            field.Enter+=(s,e)=>box.Invalidate();field.Leave+=(s,e)=>box.Invalidate();
+            field.SetBounds(14,(48-field.PreferredHeight)/2,width-28,field.PreferredHeight);
+            box.Controls.Add(field);panel.Controls.Add(box);
             box.Click+=(s,e)=>field.Focus();
-            row+=86;
+            row+=99;
         }
-        var reset=ButtonAt(panel,"Forgot password?",w-223,row-6,182,40,()=>System.Diagnostics.Process.Start("https://vpn.ludomtech.com/#forgot"));
+        var reset=ButtonAt(panel,"Forgot password?",w-left-150,row-99,150,28,()=>System.Diagnostics.Process.Start("https://vpn.ludomtech.com/#forgot"));
         reset.ForeColor=Accent;reset.Font=Face(14);
-        submit=ButtonAt(panel,"Sign in",46,row+42,w-92,52,()=>InvokeAction(SignIn),1);
-        ButtonAt(panel,"Create an account",46,row+103,w-92,42,()=>System.Diagnostics.Process.Start("https://vpn.ludomtech.com/#register"));
+        submit=ButtonAt(panel,"Sign in",left,row+11,width,52,()=>InvokeAction(SignIn),1);
+        var register=ButtonAt(panel,"Create an account",left,row+77,width,44,()=>System.Diagnostics.Process.Start("https://vpn.ludomtech.com/#register"));
+        register.Font=Face(15);register.ForeColor=Soft;
     }
 
     readonly Panel[] views=new Panel[4];
@@ -270,7 +299,7 @@ partial class Ludom {
         back=ButtonAt(top,"\u00d7",6,0,54,60,()=>Open(1));back.Font=Face(26);back.AccessibleName="Close";
         gear=ButtonAt(top,"",w-60,0,54,60,()=>Open(0));gear.Symbol="settings";gear.AccessibleName="Settings";
         for(int i=0;i<views.Length;i++){
-            views[i]=new Panel{Bounds=new Rectangle(0,60,w,body),BackColor=i==3?Color.Transparent:Night};
+            views[i]=new Panel{Bounds=new Rectangle(0,60,w,body),BackColor=Night};
             actions.Controls.Add(views[i]);
         }
         status.SetBounds(15,h-42,w-30,42);actions.Controls.Add(status);

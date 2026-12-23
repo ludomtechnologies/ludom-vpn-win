@@ -44,6 +44,6 @@ Tests cover endpoint parsing, rejection of configuration hooks, latency selectio
 ## Publishing updates
 
 1. Increment Updates.Code, Updates.Version and the assembly version in Updates.cs. Build the executable.
-2. On the signing workstation, run `./sign-update.ps1 -Code 6 -Tag v0.5.0-preview.3` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
+2. On the signing workstation, run `./sign-update.ps1 -Code 7 -Tag v0.5.0-preview.4` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
 3. Run the tests above with `--release` appended to the test invocation to verify the exact signed asset. Locally rebuilt binaries can differ.
 4. Upload LudomVPN.exe to the corresponding GitHub release. Verify availability before publishing the signed update.txt on main. Run the tests with `--live` to check the published feed.
