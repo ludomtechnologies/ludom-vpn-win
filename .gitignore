@@ -1,0 +1,15 @@
+/build/
+*.conf
+*.profile
+*.key
+*.jks
+*.keystore
+*.p12
+*.apk
+*.idsig
+*.exe
+*.pdb
+.env*
+local.properties
+.idea/
+.vs/
