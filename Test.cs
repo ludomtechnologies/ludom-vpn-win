@@ -26,6 +26,48 @@ partial class Ludom {
     }
 }
 class Test {
+    static string EngineCommand(string host,string command,string input=null,bool reject=false){
+        var info=new System.Diagnostics.ProcessStartInfo(host,command){
+            UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
+            RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Path.GetDirectoryName(host)
+        };
+        using(var p=System.Diagnostics.Process.Start(info)){
+            if(input!=null)p.StandardInput.WriteLine(input);
+            p.StandardInput.Close();
+            if(!p.WaitForExit(15000))throw new Exception("Timed out running "+command);
+            if((p.ExitCode!=0)!=reject)throw new Exception("Unexpected result for "+command);
+            return p.StandardOutput.ReadToEnd().Trim();
+        }
+    }
+    static void VerifyEngine(){
+        var assembly=System.Reflection.Assembly.LoadFile(Path.GetFullPath("LudomVPN.exe"));
+        var extract=assembly.GetType("Ludom").GetMethod("PrepareEngine",
+            System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
+        var root=Path.Combine(Path.GetTempPath(),"Ludom test "+Guid.NewGuid().ToString("N"));
+        var engine=Path.Combine(root,"Engine");
+        var host=Path.Combine(engine,"LudomTunnel.exe");
+        var config=Path.Combine(root,"LudomVPN.conf");
+        try{
+            extract.Invoke(null,new object[]{engine});
+            var key=EngineCommand(host,"genkey");
+            var pub=EngineCommand(host,"pubkey",key);
+            if(Convert.FromBase64String(pub).Length!=32||pub==key)throw new Exception("Invalid key setup");
+            File.WriteAllText(config,"[Interface]\nPrivateKey = "+key+"\nAddress = 10.99.0.2/32\nDNS = 1.1.1.1\n[Peer]\nPublicKey = "+
+                EngineCommand(host,"pubkey",EngineCommand(host,"genkey"))+
+                "\nAllowedIPs = 0.0.0.0/0\nEndpoint = 192.0.2.1:51820\nPersistentKeepalive = 25\n");
+            EngineCommand(host,"check");
+            File.WriteAllText(config,"Invalid profile");
+            EngineCommand(host,"check",null,true);
+            Console.WriteLine("Packaged engine, driver load and profile tests passed");
+        }finally{
+            File.Delete(config);
+            foreach(string file in new[]{"LudomTunnel.exe","wireguard.dll","Tunnel-Licenses.txt"})
+                File.Delete(Path.Combine(engine,file));
+            if(Directory.Exists(engine))Directory.Delete(engine);
+            if(Directory.Exists(root))Directory.Delete(root);
+        }
+    }
+
     [STAThread] static void Main(string[] args){
         string notice=File.ReadAllText("update.txt");
         var release=new Updates(notice);
@@ -62,6 +104,7 @@ class Test {
         var ping=Ludom.PingHost("127.0.0.1").Result;
         if(ping<0)throw new Exception("Loopback ping failed");
         Console.WriteLine("Loopback ping "+ping+" ms");
+        if(verifyAsset)VerifyEngine();
         Ludom.VerifyPaint();
         Console.WriteLine("Button repaint tests passed");
     }

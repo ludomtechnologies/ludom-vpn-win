@@ -114,10 +114,9 @@ partial class Ludom {
         status.Text="Signed out.";
     }
     static string WgKey(string input){
-        var path=Path.Combine(Root,@"WireGuard\wg.exe");
-        if(!File.Exists(path))throw new Exception("Install WireGuard for Windows first.");
+        var path=Host;
         using(var p=Process.Start(new ProcessStartInfo(path,input==null?"genkey":"pubkey"){
-                UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true})){
+                WorkingDirectory=Engine,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true})){
             if(input!=null)p.StandardInput.WriteLine(input);
             p.StandardInput.Close();
             var key=p.StandardOutput.ReadToEnd().Trim();p.WaitForExit();

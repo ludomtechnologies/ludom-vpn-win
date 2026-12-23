@@ -14,9 +14,33 @@ using System.Windows.Forms;
 partial class Ludom : Form {
     const string Tunnel = "LudomVPN";
     static readonly string Root = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-    static readonly string Wg = Path.Combine(Root, @"WireGuard\wireguard.exe");
     static readonly string Folder = Path.Combine(Root, @"Ludom VPN\Profiles");
     static readonly string Active = Path.Combine(Folder, Tunnel + ".conf");
+    static readonly string Engine = Path.Combine(Folder,"Engine-"+Updates.Code);
+    static readonly string Host = Path.Combine(Engine,"LudomTunnel.exe");
+    internal static void PrepareEngine(string directory){
+        var dir=Directory.CreateDirectory(directory);
+        if((dir.Attributes & FileAttributes.ReparsePoint)!=0)throw new IOException("Invalid tunnel directory.");
+        foreach(string file in new[]{"LudomTunnel.exe","wireguard.dll","Tunnel-Licenses.txt"}){
+            string dest=Path.Combine(directory,file);
+            using(var source=Resource(file))
+            using(var buffer=new MemoryStream()){
+                if(source==null)throw new InvalidDataException("Missing tunnel component. Download Ludom VPN again.");
+                source.CopyTo(buffer);
+                var bytes=buffer.ToArray();
+                if(File.Exists(dest)){
+                    if((File.GetAttributes(dest)&FileAttributes.ReparsePoint)!=0)throw new IOException("Invalid tunnel file.");
+                    if(File.ReadAllBytes(dest).SequenceEqual(bytes))continue;
+                }
+                string temp=Path.Combine(directory,Guid.NewGuid().ToString("N")+".tmp");
+                try{
+                    File.WriteAllBytes(temp,bytes);
+                    if(File.Exists(dest))File.Replace(temp,dest,null);
+                    else File.Move(temp,dest);
+                }finally{if(File.Exists(temp))File.Delete(temp);}
+            }
+        }
+    }
     readonly SemaphoreSlim slots = new SemaphoreSlim(8);
     bool busy;
     [STAThread] static void Main() {
@@ -116,25 +140,29 @@ partial class Ludom : Form {
         if(connect) await Connect(item);
     }
     static async Task Run(string args) {
-        if(!File.Exists(Wg)) throw new Exception("Install WireGuard for Windows in Program Files first.");
+
         await Task.Run(()=>{
-            using(var p=Process.Start(new ProcessStartInfo(Wg,args){UseShellExecute=false,CreateNoWindow=true})) {
+            using(var p=Process.Start(new ProcessStartInfo(Host,args){WorkingDirectory=Engine,UseShellExecute=false,CreateNoWindow=true})) {
                 p.WaitForExit();
-                if(p.ExitCode!=0) throw new Exception("WireGuard operation failed. Check the WireGuard log.");
+                if(p.ExitCode!=0) throw new Exception("VPN service failed. Check administrator access and the tunnel configuration.");
             }
         });
     }
     async Task Connect(ListViewItem item) {
         RequireDown();
         status.Text="Setting up WireGuard...";
+        await Task.Run(()=>PrepareEngine(Engine));
         var data=await Task.Run(()=>Enroll((Server)item.Tag)); Parse(data);
         File.WriteAllText(Active,data);
-        try { await Run("/installtunnelservice \""+Active+"\""); }
+        try { await Run("start"); }
         finally { if(!Installed()) File.Delete(Active); }
         choice=savedChoice=item.Text;Save();UpdateState();Open(1);status.Text="";
     }
     async Task Disconnect() {
-        if(Installed()) await Run("/uninstalltunnelservice "+Tunnel);
+        if(Installed()){
+            await Task.Run(()=>PrepareEngine(Engine));
+            await Run("stop");
+        }
         if(Installed()) throw new Exception("Service still stopping. Retry Disconnect shortly.");
         File.Delete(Active); UpdateState();Open(token==null?3:1);status.Text="";
     }

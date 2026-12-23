@@ -2,14 +2,15 @@
 
 **Author** PotatoRui
 
-A Windows x64 WireGuard profile manager with manual selection and automatic server selection by median ping.
+Ludom VPN for Windows x64 includes WireGuard. Select a server manually or choose the lowest median ping.
 
 ## Run the preview
 
-1. Install [WireGuard for Windows](https://www.wireguard.com/install/) in its default location.
-2. Download the unsigned LudomVPN.exe from [Releases](https://github.com/ludomtechnologies/ludom-vpn-win/releases) and run it as administrator.
-3. Sign in with an active Ludom VPN client account. Servers come from the superadmin dashboard.
-4. Select a server and choose Connect, or choose Best ping to test and connect automatically. Test ping measures only.
+1. Download the unsigned LudomVPN.exe from [Releases](https://github.com/ludomtechnologies/ludom-vpn-win/releases) and run it as administrator.
+2. Sign in with an active Ludom VPN client account. Servers come from the superadmin dashboard.
+3. Select a server and choose Connect, or choose Best ping to test and connect automatically. Test ping measures only.
+
+The EXE includes the [WireGuard Windows tunnel engine](https://git.zx2c4.com/wireguard-windows/) and the signed x64 [WireGuardNT](https://download.wireguard.com/wireguard-nt/) library. The first connection extracts them and their license notices under %ProgramFiles%\Ludom VPN\Profiles\Engine-7. The helper manages only the WireGuardTunnel$LudomVPN service. Windows requires administrator access to install the driver and manage this service. You can leave the separate WireGuard desktop app installed if you use it for other tunnels.
 
 Disconnect before switching. Closing the window leaves the tunnel service running and it can restart at boot. Reserve the tunnel name LudomVPN for this app. The app stores the active tunnel configuration including its private key in %ProgramFiles%\Ludom VPN\Profiles with access limited to administrators and SYSTEM. Never commit profiles.
 
@@ -29,7 +30,7 @@ After installation, reopen the application. The previous executable remains besi
 
 ## Build and test
 
-Run in Windows PowerShell with .NET Framework 4.8 installed.
+Run in Windows PowerShell with .NET Framework 4.8 and tar.exe available. The build downloads the pinned Go toolchain, Go modules and WireGuardNT archive, verifies the archive checksums and driver DLL signature, then embeds the helper and library. No Go installation is needed on the client.
 
 ```powershell
 .\build.ps1
@@ -38,12 +39,12 @@ $resources=@(Get-ChildItem -File assets | ForEach-Object {"/resource:assets/$($_
 .\Test.exe
 ```
 
-Tests cover endpoint parsing, rejection of configuration hooks, latency selection, and loopback ping. The application uses the [WireGuard tunnel service commands](https://github.com/WireGuard/wireguard-windows/blob/master/docs/enterprise.md).
+Tests cover endpoint parsing, rejection of configuration hooks, latency selection, and loopback ping. With --release, the test also extracts the signed-update payload into a temporary folder, loads the DLL, exercises key generation and checks valid and invalid profiles without creating a service.
 
 
 ## Publishing updates
 
 1. Increment Updates.Code, Updates.Version and the assembly version in Updates.cs. Build the executable.
-2. On the signing workstation, run `./sign-update.ps1 -Code 7 -Tag v0.5.0-preview.4` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
+2. On the signing workstation, run `./sign-update.ps1 -Code 8 -Tag v0.6.0-preview.2` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
 3. Run the tests above with `--release` appended to the test invocation to verify the exact signed asset. Locally rebuilt binaries can differ.
 4. Upload LudomVPN.exe to the corresponding GitHub release. Verify availability before publishing the signed update.txt on main. Run the tests with `--live` to check the published feed.
