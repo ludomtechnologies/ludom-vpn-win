@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-class Ludom : Form {
+partial class Ludom : Form {
     const string Tunnel = "LudomVPN";
     static readonly string Root = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
     static readonly string Wg = Path.Combine(Root, @"WireGuard\wireguard.exe");
@@ -35,7 +35,7 @@ class Ludom : Form {
         Font=new Font("Segoe UI",10); Padding=new Padding(20); BackColor=Color.White;
         list.Columns.Add("Server",240); list.Columns.Add("Endpoint",340); list.Columns.Add("Ping",125);
         Controls.Add(list); Controls.Add(actions);
-        Controls.Add(new Label { Text="Ludom VPN", Font=new Font("Segoe UI",20,FontStyle.Bold), Dock=DockStyle.Top, Height=58 });
+        SetupUpdates();
         Controls.Add(status);
         Add("Import",Import); Add("Test ping",()=>Test(false)); Add("Best ping",()=>Test(true));
         Add("Connect",()=>Connect(Selected())); Add("Disconnect",Disconnect);

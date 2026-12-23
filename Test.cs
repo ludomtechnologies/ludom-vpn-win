@@ -1,6 +1,28 @@
 using System;
+using System.IO;
 class Test {
-    static void Main(){
+    static void Main(string[] args){
+        string notice=File.ReadAllText("update.txt");
+        var release=new Updates(notice);
+        byte[] dataFile=File.ReadAllBytes("LudomVPN.exe");
+        bool verifyAsset=Array.IndexOf(args,"--release")>=0;
+        if((verifyAsset && !release.Matches(dataFile)) || release.Build!=Updates.Code || release.Tag!="v"+Updates.Version)
+            throw new Exception("Release mismatch");
+        dataFile[0]^=1;
+        if(release.Matches(dataFile))throw new Exception("Tampered download accepted");
+        try {
+            new Updates(notice.Replace(" "+release.Build+" "," 9999999 "));
+            throw new Exception("Tampered notice accepted");
+        } catch(InvalidDataException){}
+        if(Array.IndexOf(args,"--live")>=0 && Updates.Check().Tag!=release.Tag)
+            throw new Exception("Published notice mismatch");
+        if(Array.IndexOf(args,"--replace-test")>=0){
+            string path=System.Reflection.Assembly.GetExecutingAssembly().Location;
+            if(Path.GetFileName(path)!="DisposableTest.exe")throw new Exception("Use a disposable copy");
+            Updates.Replace(path,File.ReadAllBytes("LudomVPN.exe"));
+            if(!release.Matches(File.ReadAllBytes(path)))throw new Exception("Replacement failed");
+        }
+        Console.WriteLine("Updater tests passed");
         string data="[Interface]\nPrivateKey = dummy\n[Peer]\nPublicKey = dummy\nEndpoint = ";
         foreach(string ep in new[]{"127.0.0.1:51820","[::1]:51820","router.example.com:12345"})
             Console.WriteLine(Ludom.Parse(data+ep).DnsSafeHost);

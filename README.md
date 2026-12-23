@@ -1,5 +1,7 @@
 # Ludom VPN for Windows
 
+**Author** PotatoRui
+
 A Windows x64 WireGuard profile manager with manual selection and automatic server selection by median ping.
 
 ## Run the preview
@@ -13,14 +15,28 @@ Disconnect before switching. Closing the window leaves the tunnel service runnin
 
 This preview uses file imports. Website login and automatic account enrollment are separate. Ping measures the VPN endpoint. Verify the actual handshake in WireGuard.
 
+## Updates
+
+The app checks this repository's main branch for a signed update.txt on launch. Use Check for updates to retry. A newer build prompts before downloading the matching GitHub release asset. The app verifies the notice signature and the file's SHA-256 digest. Offline checks never block VPN startup. Versions before 0.2 require one manual upgrade.
+
+After installation, reopen the application. The previous executable remains beside it as a uniquely named .bak file. Existing VPN profiles stay in place. The update signature is separate from Windows Authenticode. The preview EXE is not Authenticode-signed.
+
 ## Build and test
 
 Run in Windows PowerShell with .NET Framework 4.8 installed.
 
 ```powershell
 .\build.ps1
-& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /main:Test /out:Test.exe /r:System.ServiceProcess.dll Ludom.cs Test.cs
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /main:Test /out:Test.exe /r:System.ServiceProcess.dll Ludom.cs Updates.cs Test.cs
 .\Test.exe
 ```
 
 Tests cover endpoint parsing, rejection of configuration hooks, latency selection, and loopback ping. The application uses the [WireGuard tunnel service commands](https://github.com/WireGuard/wireguard-windows/blob/master/docs/enterprise.md).
+
+
+## Publishing updates
+
+1. Increment Updates.Code, Updates.Version and the assembly version in Updates.cs. Build the executable.
+2. On the signing workstation, run `./sign-update.ps1 -Code 3 -Tag v0.2.0-preview.2` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
+3. Run the tests above with `--release` appended to the test invocation to verify the exact signed asset. Locally rebuilt binaries can differ.
+4. Upload LudomVPN.exe to the corresponding GitHub release. Verify availability before publishing the signed update.txt on main. Run the tests with `--live` to check the published feed.

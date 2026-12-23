@@ -13,3 +13,7 @@
 local.properties
 .idea/
 .vs/
+*.dpapi
+*.pem
+*.bak
+*.new
