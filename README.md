@@ -8,16 +8,16 @@ A Windows x64 WireGuard profile manager with manual selection and automatic serv
 
 1. Install [WireGuard for Windows](https://www.wireguard.com/install/) in its default location.
 2. Download the unsigned LudomVPN.exe from [Releases](https://github.com/ludomtechnologies/ludom-vpn-win/releases) and run it as administrator.
-3. Import trusted client .conf files with one interface and one peer per file. Give each server a distinct filename.
+3. Sign in with an active Ludom VPN client account. Servers come from the superadmin dashboard.
 4. Select a server and choose Connect, or choose Best ping to test and connect automatically. Test ping measures only.
 
-Disconnect before switching. Closing the window leaves the tunnel service running and it can restart at boot. Reserve the tunnel name LudomVPN for this app. The app stores profile copies including private keys in %ProgramFiles%\Ludom VPN\Profiles with access limited to administrators and SYSTEM. Never commit profiles.
+Disconnect before switching. Closing the window leaves the tunnel service running and it can restart at boot. Reserve the tunnel name LudomVPN for this app. The app stores the active tunnel configuration including its private key in %ProgramFiles%\Ludom VPN\Profiles with access limited to administrators and SYSTEM. Never commit profiles.
 
-This preview uses file imports. Website login and automatic account enrollment are separate. Ping measures the VPN endpoint. Verify the actual handshake in WireGuard.
+The app creates a local WireGuard device key for each account and sends only its public key to enroll on the selected server. Sign in again after restarting the app. Old imported profiles are ignored. Verify the handshake separately from ping.
 
 ## Connection and servers
 
-Open Servers to import profiles, search by name or country, and star favorites. Use an uppercase two-letter country prefix, for example PH - Manila.conf, to display a flag. Tap the sort control to cycle through country, favorites and ping. The lightning button tests all imported endpoints and connects to the best responder. Customize contains profile management and update checks.
+Search by name or country, star favorites and sort by ping. Refresh the server list from Servers or Customize. Disconnect before signing out.
 
 Connected indicates the local tunnel is enabled. The timer measures tunnel time. Verify the remote handshake separately. Country flags are from flag-icons under the license in FLAG-LICENSE.txt.
 
@@ -34,7 +34,7 @@ Run in Windows PowerShell with .NET Framework 4.8 installed.
 ```powershell
 .\build.ps1
 $resources=@(Get-ChildItem -File assets | ForEach-Object {"/resource:assets/$($_.Name),$($_.Name)"})
-& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /main:Test /out:Test.exe /r:System.ServiceProcess.dll @resources Ludom.cs Updates.cs Screens.cs Test.cs
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /main:Test /out:Test.exe /r:System.ServiceProcess.dll /r:System.Security.dll /r:System.Web.Extensions.dll Account.cs @resources Ludom.cs Updates.cs Screens.cs Test.cs
 .\Test.exe
 ```
 
@@ -44,6 +44,6 @@ Tests cover endpoint parsing, rejection of configuration hooks, latency selectio
 ## Publishing updates
 
 1. Increment Updates.Code, Updates.Version and the assembly version in Updates.cs. Build the executable.
-2. On the signing workstation, run `./sign-update.ps1 -Code 4 -Tag v0.3.0-preview.2` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
+2. On the signing workstation, run `./sign-update.ps1 -Code 5 -Tag v0.4.0-preview.2` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
 3. Run the tests above with `--release` appended to the test invocation to verify the exact signed asset. Locally rebuilt binaries can differ.
 4. Upload LudomVPN.exe to the corresponding GitHub release. Verify availability before publishing the signed update.txt on main. Run the tests with `--live` to check the published feed.

@@ -40,6 +40,7 @@ partial class Ludom : Form {
         Directory.CreateDirectory(Folder,acl);
         Directory.SetAccessControl(Folder,acl);
         LoadChoice();
+        savedChoice=choice;
         Reload();
         UpdateState();
         timer.Start();
@@ -68,42 +69,14 @@ partial class Ludom : Form {
         return uri;
     }
     void Reload() {
-        profiles.Clear();
-        foreach(string file in Directory.GetFiles(Folder,"*.profile")) {
-            var uri=Parse(File.ReadAllText(file));
-            profiles.Add(new ListViewItem(new[]{Path.GetFileNameWithoutExtension(file),uri.Authority,"-"}){Tag=file});
-        }
+        if(choice==null)choice=savedChoice;
         profiles.Sort((a,b)=>StringComparer.CurrentCultureIgnoreCase.Compare(a.Text,b.Text));
         if(!profiles.Any(x=>x.Text==choice))choice=profiles.Count==0?null:profiles[0].Text;
         Render();
     }
-    Task Import() {
-        using(var dlg=new OpenFileDialog { Multiselect=true, Filter="WireGuard profiles|*.conf" }) {
-            if(dlg.ShowDialog()==DialogResult.OK) {
-                int count=0;
-                foreach(var file in dlg.FileNames) {
-                    try {
-                        var data=File.ReadAllText(file); Parse(data);
-                        var dest=Path.Combine(Folder,Path.GetFileNameWithoutExtension(file)+".profile");
-                        if(File.Exists(dest)) continue;
-                        File.WriteAllText(dest,data); count++;
-                    } catch(Exception) { }
-                }
-                Reload(); Open(2); status.Text=count+" imported. "+(dlg.FileNames.Length-count)+" duplicate, invalid or unreadable.";
-            }
-        }
-        return Task.FromResult(0);
-    }
     ListViewItem Selected() {
         if(choice==null) throw new Exception("Select a server first.");
         return profiles.First(x=>x.Text==choice);
-    }
-    Task Remove() {
-        RequireDown(); var item=Selected();
-        if(MessageBox.Show("Remove "+item.Text+" from Ludom?","Remove",MessageBoxButtons.YesNo)==DialogResult.Yes) {
-            File.Delete((string)item.Tag); favorites.Remove(item.Text);Reload();Save(); status.Text="Profile removed.";
-        }
-        return Task.FromResult(0);
     }
     public static async Task<long> PingHost(string host) {
         var times=new List<long>();
@@ -123,7 +96,7 @@ partial class Ludom : Form {
     async Task<long> Measure(ListViewItem item) {
         await slots.WaitAsync();
         try {
-            var host=Parse(File.ReadAllText((string)item.Tag)).DnsSafeHost;
+            var host=new Uri("udp://"+((Server)item.Tag).endpoint).DnsSafeHost;
             long ms=await PingHost(host);
             item.SubItems[2].Text=ms<0?"No result":ms+" ms"; return ms;
         } finally { slots.Release(); }
@@ -149,7 +122,8 @@ partial class Ludom : Form {
     }
     async Task Connect(ListViewItem item) {
         RequireDown();
-        var data=File.ReadAllText((string)item.Tag); Parse(data);
+        status.Text="Setting up WireGuard...";
+        var data=await Task.Run(()=>Enroll((Server)item.Tag)); Parse(data);
         File.WriteAllText(Active,data);
         try { await Run("/installtunnelservice \""+Active+"\""); }
         finally { if(!Installed()) File.Delete(Active); }
