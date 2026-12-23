@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 class Test {
     static void Main(string[] args){
@@ -23,6 +23,9 @@ class Test {
             if(!release.Matches(File.ReadAllBytes(path)))throw new Exception("Replacement failed");
         }
         Console.WriteLine("Updater tests passed");
+        if(Ludom.Speed(1000,4000,1.5)!=2000 || Ludom.Speed(300,0,1)!=0 ||
+           Ludom.Speed(0,9000,6)!=0 || Ludom.Amount(1500000)!="1.5 MB")
+           throw new Exception("Traffic counter test failed");
         string data="[Interface]\nPrivateKey = dummy\n[Peer]\nPublicKey = dummy\nEndpoint = ";
         foreach(string ep in new[]{"127.0.0.1:51820","[::1]:51820","router.example.com:12345"})
             Console.WriteLine(Ludom.Parse(data+ep).DnsSafeHost);

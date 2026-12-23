@@ -43,6 +43,10 @@ partial class Ludom : Form {
         savedChoice=choice;
         Reload();
         UpdateState();
+        RestoreSession();
+        Render();
+        Open(token!=null||installed?1:3);
+        Shown+=(s,e)=>{if(token!=null)InvokeAction(()=>LoadServers(true));else if(!installed)email.Focus();};
         timer.Start();
     }
     static bool Installed() {
@@ -127,12 +131,12 @@ partial class Ludom : Form {
         File.WriteAllText(Active,data);
         try { await Run("/installtunnelservice \""+Active+"\""); }
         finally { if(!Installed()) File.Delete(Active); }
-        choice=item.Text;Save();UpdateState();Open(1);status.Text="";
+        choice=savedChoice=item.Text;Save();UpdateState();Open(1);status.Text="";
     }
     async Task Disconnect() {
         if(Installed()) await Run("/uninstalltunnelservice "+Tunnel);
         if(Installed()) throw new Exception("Service still stopping. Retry Disconnect shortly.");
-        File.Delete(Active); UpdateState();Open(1);status.Text="";
+        File.Delete(Active); UpdateState();Open(token==null?3:1);status.Text="";
     }
 }
 

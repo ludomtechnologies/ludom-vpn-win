@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -39,6 +39,7 @@ partial class Ludom {
                 using(var res=err.Response as HttpWebResponse){
                     if(res!=null && (int)res.StatusCode==401){
                         token=null;
+                        File.Delete(sessionPath);
                         throw new Exception(path=="login"?"Sign-in failed. Check your credentials.":"Access inactive or expired. Sign in again.");
                     }
                     if(res!=null && (int)res.StatusCode==403)throw new Exception("Device limit or access restriction. Contact your admin.");
@@ -48,30 +49,50 @@ partial class Ludom {
             }
         }
     }
-    async Task Sync(){
-        RequireDown();
-        if(token==null){
-            using(var dlg=new Form{Text="Sign in to Ludom VPN",BackColor=Night,ForeColor=Color.White,
-                  StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,
-                  ClientSize=new Size(368,265),MaximizeBox=false,MinimizeBox=false,Font=Face(16,false)}){
-                var email=new TextBox{Top=54,Left=24,Width=320,MaxLength=254};
-                var password=new TextBox{Top=132,Left=24,Width=320,UseSystemPasswordChar=true,MaxLength=256};
-                foreach(var box in new[]{email,password}){
-                    box.BackColor=Color.FromArgb(29,30,36);box.ForeColor=dlg.ForeColor;
-                    dlg.Controls.Add(new Label{Text=box==email?"Email or username":"Password",Left=24,Top=box.Top-30,Width=320});
-                    dlg.Controls.Add(box);
-                }
-                var submit=new Button{Text="Sign in",Left=24,Top=190,Height=48,Width=320,BackColor=Color.FromArgb(211,34,40),
-                    FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.OK};
-                submit.FlatAppearance.BorderSize=0;dlg.Controls.Add(submit);dlg.AcceptButton=submit;
-                if(dlg.ShowDialog(this)!=DialogResult.OK)return;
-                username=email.Text.Trim();
-                if(username.Contains("@"))username=username.ToLowerInvariant();
-                var body=new {username=username,password=password.Text};
-                password.Clear();status.Text="Signing in...";
-                token=await Task.Run(()=>Request<Dictionary<string,object>>("login",body)["access_token"].ToString());
-            }
+    readonly string sessionPath=Path.Combine(Folder,System.Security.Principal.WindowsIdentity.GetCurrent().User.Value+".session");
+    void SaveSession(){
+        var data=new JavaScriptSerializer().Serialize(new[]{username,token});
+        var bytes=ProtectedData.Protect(Encoding.UTF8.GetBytes(data),null,DataProtectionScope.CurrentUser);
+        File.WriteAllBytes(sessionPath,bytes);
+    }
+    void RestoreSession(){
+        if(!File.Exists(sessionPath))return;
+        try{
+            var bytes=ProtectedData.Unprotect(File.ReadAllBytes(sessionPath),null,DataProtectionScope.CurrentUser);
+            var data=new JavaScriptSerializer().Deserialize<string[]>(Encoding.UTF8.GetString(bytes));
+            if(data.Length!=2||String.IsNullOrEmpty(data[0])||String.IsNullOrEmpty(data[1]))throw new InvalidDataException();
+            username=data[0];token=data[1];
+        }catch(Exception){
+            status.Text="Please sign in again.";
         }
+    }
+    async Task SignIn(){
+        username=email.Text.Trim();
+        if(username.Contains("@"))username=username.ToLowerInvariant();
+        if(username.Length==0||password.Text.Length==0)throw new Exception("Enter your email or username and password.");
+        var body=new {username=username,password=password.Text,remember_device=true};
+        password.Clear();status.Text="Signing in...";
+        token=await Task.Run(()=>Request<Dictionary<string,object>>("login",body)["access_token"].ToString());
+        bool saved=false;
+        try{SaveSession();saved=true;}
+        catch(IOException){}
+        catch(UnauthorizedAccessException){}
+        catch(CryptographicException){}
+        if(!saved){
+            await Task.Run(()=>{try{Request<object>("logout",new {});}catch{}});
+            token=null;
+            throw new Exception("Unable to save the session on this PC.");
+        }
+        email.Clear();
+        await LoadServers(true);
+    }
+    Task Sync(){
+        RequireDown();
+        return LoadServers(false);
+    }
+    async Task LoadServers(bool home){
+        if(token==null){Open(3);return;}
+        if(home)Open(1);
         status.Text="Loading servers...";
         var list=await Task.Run(()=>Request<Server[]>("servers"));
         profiles.Clear();
@@ -80,13 +101,16 @@ partial class Ludom {
             while(profiles.Any(p=>p.Text==name))name+=" ["+server.id+"]";
             profiles.Add(new ListViewItem(new[]{name,server.endpoint,"-"}){Tag=server});
         }
-        Reload();Open(2);
-        status.Text=list.Length==0?"No enabled servers. Contact your admin.":"Signed in as "+username;
+        Reload();
+        if(installed)activeName=savedChoice??Tunnel;
+        Open(home?1:2);
+        status.Text=list.Length==0?"No enabled servers. Contact your admin.":"";
     }
     async Task SignOut(){
         RequireDown();
+        File.Delete(sessionPath);
         try{if(token!=null)await Task.Run(()=>Request<object>("logout",new {}));}
-        finally{token=null;username=null;profiles.Clear();Reload();Open(1);}
+        finally{token=null;username=null;profiles.Clear();Reload();Open(3);}
         status.Text="Signed out.";
     }
     static string WgKey(string input){

@@ -13,11 +13,11 @@ A Windows x64 WireGuard profile manager with manual selection and automatic serv
 
 Disconnect before switching. Closing the window leaves the tunnel service running and it can restart at boot. Reserve the tunnel name LudomVPN for this app. The app stores the active tunnel configuration including its private key in %ProgramFiles%\Ludom VPN\Profiles with access limited to administrators and SYSTEM. Never commit profiles.
 
-The app creates a local WireGuard device key for each account and sends only its public key to enroll on the selected server. Sign in again after restarting the app. Old imported profiles are ignored. Verify the handshake separately from ping.
+The app creates a local WireGuard device key for each account and sends only its public key to enroll on the selected server. Windows Data Protection encrypts the session token for the current Windows user. Closing and reopening restores your session. Sign out from Settings to remove it. The session expires after 30 days of API inactivity or earlier if revoked. Old imported profiles are ignored. Verify the handshake separately from ping.
 
 ## Connection and servers
 
-Search by name or country, star favorites and sort by ping. Refresh the server list from Servers or Customize. Disconnect before signing out.
+Search by name or country, star favorites and sort by ping. Refresh the server list from Select location or Settings. The connection ring starts or stops the VPN. Live speeds and totals use only the LudomVPN adapter. Speeds use decimal bytes per second and totals reset when the adapter restarts. Disconnect before signing out.
 
 Connected indicates the local tunnel is enabled. The timer measures tunnel time. Verify the remote handshake separately. Country flags are from flag-icons under the license in FLAG-LICENSE.txt.
 
@@ -44,6 +44,6 @@ Tests cover endpoint parsing, rejection of configuration hooks, latency selectio
 ## Publishing updates
 
 1. Increment Updates.Code, Updates.Version and the assembly version in Updates.cs. Build the executable.
-2. On the signing workstation, run `./sign-update.ps1 -Code 5 -Tag v0.4.0-preview.2` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
+2. On the signing workstation, run `./sign-update.ps1 -Code 6 -Tag v0.5.0-preview.3` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
 3. Run the tests above with `--release` appended to the test invocation to verify the exact signed asset. Locally rebuilt binaries can differ.
 4. Upload LudomVPN.exe to the corresponding GitHub release. Verify availability before publishing the signed update.txt on main. Run the tests with `--live` to check the published feed.
