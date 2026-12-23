@@ -17,9 +17,6 @@ partial class Ludom : Form {
     static readonly string Wg = Path.Combine(Root, @"WireGuard\wireguard.exe");
     static readonly string Folder = Path.Combine(Root, @"Ludom VPN\Profiles");
     static readonly string Active = Path.Combine(Folder, Tunnel + ".conf");
-    readonly ListView list = new ListView { View=View.Details, FullRowSelect=true, MultiSelect=false, HideSelection=false, Dock=DockStyle.Fill };
-    readonly Label status = new Label { Dock=DockStyle.Bottom, Height=54, Padding=new Padding(0,10,0,0) };
-    readonly FlowLayoutPanel actions = new FlowLayoutPanel { Dock=DockStyle.Top, Height=54 };
     readonly SemaphoreSlim slots = new SemaphoreSlim(8);
     bool busy;
     [STAThread] static void Main() {
@@ -31,15 +28,7 @@ partial class Ludom : Form {
         }
     }
     Ludom() {
-        Text="Ludom VPN"; Width=820; Height=560; MinimumSize=new Size(780,400);
-        Font=new Font("Segoe UI",10); Padding=new Padding(20); BackColor=Color.White;
-        list.Columns.Add("Server",240); list.Columns.Add("Endpoint",340); list.Columns.Add("Ping",125);
-        Controls.Add(list); Controls.Add(actions);
-        SetupUpdates();
-        Controls.Add(status);
-        Add("Import",Import); Add("Test ping",()=>Test(false)); Add("Best ping",()=>Test(true));
-        Add("Connect",()=>Connect(Selected())); Add("Disconnect",Disconnect);
-        Add("Remove",Remove);
+        BuildScreen();
         FormClosing += (s,e)=>e.Cancel=busy;
         var acl=new System.Security.AccessControl.DirectorySecurity();
         acl.SetAccessRuleProtection(true,false);
@@ -50,17 +39,10 @@ partial class Ludom : Form {
                 System.Security.AccessControl.PropagationFlags.None,System.Security.AccessControl.AccessControlType.Allow));
         Directory.CreateDirectory(Folder,acl);
         Directory.SetAccessControl(Folder,acl);
+        LoadChoice();
         Reload();
-        status.Text=Installed() ? "Ludom tunnel installed. Disconnect before switching." : "Import client .conf files to get started.";
-    }
-    void Add(string title,Func<Task> action) {
-        var b=new Button {Text=title,AutoSize=true,Height=38,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(20,81,112),ForeColor=Color.White};
-        b.Click+=async (s,e)=>{
-            busy=true; actions.Enabled=false;
-            try { await action(); } catch(Exception ex) { status.Text=ex.Message; }
-            finally { busy=false; actions.Enabled=true; }
-        };
-        actions.Controls.Add(b);
+        UpdateState();
+        timer.Start();
     }
     static bool Installed() {
         return ServiceController.GetServices().Any(s=>s.ServiceName.Equals("WireGuardTunnel$"+Tunnel,StringComparison.OrdinalIgnoreCase));
@@ -86,11 +68,14 @@ partial class Ludom : Form {
         return uri;
     }
     void Reload() {
-        list.Items.Clear();
+        profiles.Clear();
         foreach(string file in Directory.GetFiles(Folder,"*.profile")) {
             var uri=Parse(File.ReadAllText(file));
-            list.Items.Add(new ListViewItem(new[]{Path.GetFileNameWithoutExtension(file),uri.Authority,"-"}){Tag=file});
+            profiles.Add(new ListViewItem(new[]{Path.GetFileNameWithoutExtension(file),uri.Authority,"-"}){Tag=file});
         }
+        profiles.Sort((a,b)=>StringComparer.CurrentCultureIgnoreCase.Compare(a.Text,b.Text));
+        if(!profiles.Any(x=>x.Text==choice))choice=profiles.Count==0?null:profiles[0].Text;
+        Render();
     }
     Task Import() {
         using(var dlg=new OpenFileDialog { Multiselect=true, Filter="WireGuard profiles|*.conf" }) {
@@ -104,19 +89,19 @@ partial class Ludom : Form {
                         File.WriteAllText(dest,data); count++;
                     } catch(Exception) { }
                 }
-                Reload(); status.Text=count+" imported. "+(dlg.FileNames.Length-count)+" duplicate, invalid or unreadable.";
+                Reload(); Open(2); status.Text=count+" imported. "+(dlg.FileNames.Length-count)+" duplicate, invalid or unreadable.";
             }
         }
         return Task.FromResult(0);
     }
     ListViewItem Selected() {
-        if(list.SelectedItems.Count==0) throw new Exception("Select a server first.");
-        return list.SelectedItems[0];
+        if(choice==null) throw new Exception("Select a server first.");
+        return profiles.First(x=>x.Text==choice);
     }
     Task Remove() {
         RequireDown(); var item=Selected();
         if(MessageBox.Show("Remove "+item.Text+" from Ludom?","Remove",MessageBoxButtons.YesNo)==DialogResult.Yes) {
-            File.Delete((string)item.Tag); item.Remove(); status.Text="Profile removed.";
+            File.Delete((string)item.Tag); favorites.Remove(item.Text);Reload();Save(); status.Text="Profile removed.";
         }
         return Task.FromResult(0);
     }
@@ -145,11 +130,11 @@ partial class Ludom : Form {
     }
     async Task Test(bool connect) {
         RequireDown(); status.Text="Testing servers...";
-        var rows=list.Items.Cast<ListViewItem>().ToArray();
+        var rows=profiles.ToArray();
         var times=await Task.WhenAll(rows.Select(Measure));
         var best=Best(times);
         if(best<0) throw new Exception("No reliable ping results. Select a server manually.");
-        var item=rows[best]; item.Selected=true; item.EnsureVisible();
+        var item=rows[best]; choice=item.Text; Save();
         status.Text="Best ping: "+item.Text+" ("+times[best]+" ms)";
         if(connect) await Connect(item);
     }
@@ -168,12 +153,12 @@ partial class Ludom : Form {
         File.WriteAllText(Active,data);
         try { await Run("/installtunnelservice \""+Active+"\""); }
         finally { if(!Installed()) File.Delete(Active); }
-        status.Text=item.Text+" - tunnel installed. Check handshake in WireGuard. Disconnect before switching.";
+        choice=item.Text;Save();UpdateState();Open(1);status.Text="";
     }
     async Task Disconnect() {
         if(Installed()) await Run("/uninstalltunnelservice "+Tunnel);
         if(Installed()) throw new Exception("Service still stopping. Retry Disconnect shortly.");
-        File.Delete(Active); status.Text="Disconnected.";
+        File.Delete(Active); UpdateState();Open(1);status.Text="";
     }
 }
 
